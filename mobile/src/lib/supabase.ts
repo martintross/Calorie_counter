@@ -1,7 +1,7 @@
 // Supabase client. The publishable key is meant to ship inside the app: row-level security in the
 // database (supabase/migrations) is what keeps each person's data private. Never put the secret key here.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, processLock } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://crdryvnrtywpfqegovrj.supabase.co';
@@ -13,7 +13,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
-    lock: processLock,
   },
 });
 

@@ -74,6 +74,10 @@ begin
     execute format('drop trigger if exists touch_updated_at on public.%I', t);
     execute format('create trigger touch_updated_at before insert or update on public.%I for each row execute function public.touch_updated_at()', t);
     execute format('alter table public.%I enable row level security', t);
+    -- Newer Supabase projects don't expose new tables automatically: let signed-in users reach them
+    -- (the policy below still limits them to their own rows) and keep signed-out visitors out.
+    execute format('grant select, insert, update, delete on table public.%I to authenticated', t);
+    execute format('revoke all on table public.%I from anon', t);
     execute format('drop policy if exists "Own rows only" on public.%I', t);
     execute format('create policy "Own rows only" on public.%I for all to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id)', t);
     execute format('create index if not exists %I on public.%I (user_id, updated_at)', t || '_user_updated', t);
