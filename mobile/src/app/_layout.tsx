@@ -8,6 +8,7 @@ import { Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useData } from '@/store/data';
+import { startSync, useSync } from '@/store/sync';
 import { useUI } from '@/store/ui';
 import { font, useColors } from '@/theme';
 
@@ -22,8 +23,13 @@ export default function RootLayout() {
   });
   // Wait for saved data to load so the sample data never flashes before your own.
   const hydrated = useData((s) => s.hydrated);
-  const ready = fontsLoaded && hydrated;
-  useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
+  const syncHydrated = useSync((s) => s.hydrated);
+  const ready = fontsLoaded && hydrated && syncHydrated;
+  useEffect(() => {
+    if (!ready) return;
+    SplashScreen.hideAsync();
+    startSync();
+  }, [ready]);
   if (!ready) return null;
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -43,6 +49,7 @@ export default function RootLayout() {
         <Stack.Screen name="exercise" options={{ ...modal, title: 'Add exercise' }} />
         <Stack.Screen name="weight" options={{ ...modal, title: 'Record weight' }} />
         <Stack.Screen name="me" options={{ ...modal, title: 'Me' }} />
+        <Stack.Screen name="account" options={{ ...modal, title: 'Account' }} />
       </Stack>
       <Toast />
     </ThemeProvider>

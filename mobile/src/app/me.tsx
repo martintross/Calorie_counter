@@ -1,11 +1,13 @@
 // Me: daily budget, macro targets (preset, % of calories or grams), water goal, your plan, and settings.
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Btn, Card, Chips, CommitField, Note, NumberField, Row, Screen, T } from '@/components/ui';
 import { budget, fmt, latestWeight, SPLITS, targets } from '@/lib/nutrition';
 import type { MacroMode, Profile } from '@/lib/types';
 import { useData } from '@/store/data';
+import { pendingCount, useSync } from '@/store/sync';
 import { useUI } from '@/store/ui';
 import { font, useColors } from '@/theme';
 
@@ -16,6 +18,9 @@ export default function Me() {
   const data = useData();
   const showToast = useUI((s) => s.showToast);
   const [confirmReset, setConfirmReset] = useState(false);
+  const session = useSync((s) => s.session);
+  const syncStatus = useSync((s) => s.status);
+  const pending = useSync((s) => pendingCount(s.dirty));
   const p = data.profile;
   const b = budget(p, latestWeight(data));
   const tg = targets(p, b);
@@ -36,14 +41,20 @@ export default function Me() {
 
   return (
     <Screen>
-      <Card>
-        <Row gap={12}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <T style={{ fontFamily: font.displayHeavy, color: c.accentInk }}>{(p.name.trim()[0] ?? '?').toUpperCase()}</T>
-          </View>
-          <View style={{ flex: 1 }}><T v="bold">{p.name}</T><T v="small" muted>Saved on this phone only. Sign-in and cloud sync come with Supabase.</T></View>
-        </Row>
-      </Card>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/account')}>
+        <Card>
+          <Row gap={12}>
+            <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <T style={{ fontFamily: font.displayHeavy, color: c.accentInk }}>{(p.name.trim()[0] ?? '?').toUpperCase()}</T>
+            </View>
+            <View style={{ flex: 1 }}>
+              <T v="bold">{p.name}</T>
+              <T v="small" muted>{session ? `${session.user.email} · ${syncStatus === 'idle' && !pending ? 'backed up' : syncStatus === 'offline' ? 'offline' : syncStatus === 'error' ? 'sync problem' : pending ? `${pending} to upload` : 'syncing'}` : 'Saved on this phone only. Tap to sign in and back up.'}</T>
+            </View>
+            <T muted>›</T>
+          </Row>
+        </Card>
+      </Pressable>
 
       <Row style={{ justifyContent: 'space-between', backgroundColor: c.brand, borderRadius: 16, padding: 16 }}>
         <T color={c.brandInk}>Daily budget</T>
@@ -105,8 +116,8 @@ export default function Me() {
 
       <Card style={{ gap: 10 }}>
         <T v="h2">Connections</T>
-        <T v="small" muted>Coming next: sign-in and cloud sync across devices (Supabase), AI photo and voice logging (Claude), and Apple Health.</T>
-        {confirmReset ? (
+        <T v="small" muted>Coming next: AI photo and voice logging (Claude) and Apple Health.</T>
+        {session ? null : confirmReset ? (
           <Note>
             <T v="semibold">Replace everything with fresh sample data?</T>
             <Row style={{ marginTop: 10 }}>

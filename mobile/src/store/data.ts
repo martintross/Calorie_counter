@@ -30,6 +30,8 @@ type Actions = {
   updateProfile: (patch: Partial<Profile>) => void;
   setMacro: (m: MacroMode) => void;
   resetSample: () => void;
+  /** Keep goals and settings, remove every log, food and meal. */
+  clearLogs: () => void;
 };
 
 type Store = AppData & Actions & { hydrated: boolean };
@@ -113,6 +115,7 @@ export const useData = create<Store>()(
         updateProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
         setMacro: (m) => set((s) => ({ profile: { ...s.profile, macro: m } })),
         resetSample: () => set({ ...seed() }),
+        clearLogs: () => set({ days: {}, weights: [], recents: [], favorites: [], customFoods: [], meals: [] }),
       };
     },
     {

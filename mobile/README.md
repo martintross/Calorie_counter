@@ -2,7 +2,7 @@
 
 A calorie and nutrition tracker built with Expo (SDK 58) and React Native. It runs in the free **Expo Go** app on iPhone.
 
-This first version stores everything **on the phone** (AsyncStorage). Sign-in, cloud sync and AI photo/voice logging come next, with Supabase.
+Everything is saved **on the phone** first, so it works offline. Signing in (Me → tap your name) backs it up to Supabase and syncs between devices.
 
 ## Run it on your iPhone
 
@@ -63,14 +63,23 @@ npx tsc --noEmit   # typecheck
 npx eslint src     # lint
 ```
 
-## Next: Supabase
+## Supabase (sign-in and sync)
 
-Screens never touch storage directly; they call actions in `src/store/data.ts`. The switch keeps those actions and adds sync behind them:
+Project: `https://crdryvnrtywpfqegovrj.supabase.co`. The app uses the **publishable** key, which is meant to ship in apps; row-level security in the database keeps each person's data private. Never put the secret key in the app.
 
-1. **Auth**: email or Sign in with Apple; account deletion inside the app (App Store requirement).
-2. **Tables** mirroring `src/lib/types.ts`: `profiles`, `entries`, `exercises`, `water`, `weigh_ins`, `custom_foods`, `meals`, `favorites`, each with a `user_id` and row-level security so people only see their own rows.
-3. **Sync**: keep the on-device store as a cache so logging works offline, and push changes when online. Existing local data uploads on first sign-in.
-4. **Edge Function for AI**: `services/ai.ts` calls a Supabase function that sends the photo or text to Claude. The Anthropic API key lives only on the server.
-5. **Consent screen** before any photo or text is sent to the AI.
+**One-time setup in the Supabase dashboard:**
 
-You'll need: a free Supabase project (its URL and public anon key go in the app), and an Anthropic API key (stored as a Supabase secret, never in the app).
+1. **SQL Editor → New query** → paste [`supabase/migrations/0001_morsel_schema.sql`](../supabase/migrations/0001_morsel_schema.sql) → **Run**. It creates the tables, privacy rules and the delete-account function. Running it again is safe.
+2. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" if you want new accounts to work immediately. (With it on, new users must click an emailed link before signing in, and Supabase's default link points to a web address that doesn't exist yet.)
+
+**How sync works** (`src/store/sync.ts`):
+
+- Changes are saved on the phone, tracked, and uploaded about 1.5 seconds later; the app downloads changes from other devices when it opens or comes back to the foreground.
+- Records are a day (food, exercise, water), a weigh-in, a custom food, a saved meal, and the profile. If the same record changed on two devices, the one still waiting to upload wins.
+- The first time a phone signs in, you choose: start fresh or upload this phone's data (new account), or use the account's data or merge this phone's in (existing account).
+- The cloud keeps the same 3 months of food logs as the phone. Weigh-ins are kept for good.
+- **Delete account** (Account screen) deletes the user and all their cloud data.
+
+## Next: AI photo and voice logging
+
+`services/ai.ts` will call a Supabase Edge Function that sends the photo or text to Claude, with a consent screen first. The Anthropic API key is stored as a Supabase secret, never in the app.
