@@ -37,12 +37,16 @@ function toFood(it: AiItem): Food {
 /** True for foods that came from an AI estimate and aren't saved in the food list. */
 export const isAiFood = (id: string) => id.startsWith('ai_');
 
+// Name the function was deployed under in Supabase (the dashboard suggested "quick-worker").
+// The code is supabase/functions/analyze-meal/index.ts.
+const FUNCTION_NAME = process.env.EXPO_PUBLIC_AI_FUNCTION ?? 'quick-worker';
+
 async function call(body: Record<string, string>): Promise<AiResult> {
-  const { data, error } = await supabase.functions.invoke<{ items: AiItem[]; note: string; error?: string }>('analyze-meal', { body });
+  const { data, error } = await supabase.functions.invoke<{ items: AiItem[]; note: string; error?: string }>(FUNCTION_NAME, { body });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;
-      if (res.status === 404) throw new Error('AI logging isn’t set up yet: the analyze-meal function hasn’t been deployed to Supabase.');
+      if (res.status === 404) throw new Error(`AI logging isn’t set up yet: no “${FUNCTION_NAME}” function is deployed in Supabase.`);
       let msg = '';
       try { msg = (await res.json())?.error ?? ''; } catch { /* not JSON */ }
       throw new Error(msg || `The AI service returned an error (${res.status}).`);

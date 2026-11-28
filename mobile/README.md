@@ -94,4 +94,4 @@ Without sign-in or consent, Describe falls back to the offline matcher against t
 **One-time setup in the Supabase dashboard:**
 
 1. **Edge Functions → Secrets**: add `ANTHROPIC_API_KEY` with your key from console.anthropic.com. It lives only on the server.
-2. **Edge Functions → Deploy a new function → Via editor**: name it `analyze-meal`, paste `supabase/functions/analyze-meal/index.ts`, **Deploy**. Leave "Verify JWT" on.
+2. **Edge Functions → Deploy a new function → Via editor**: replace the sample code with `supabase/functions/analyze-meal/index.ts` and **Deploy**. This project's function is named `quick-worker` (the name the dashboard suggested); the app calls that name (`FUNCTION_NAME` in `src/services/ai.ts`, or set `EXPO_PUBLIC_AI_FUNCTION`).
