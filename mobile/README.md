@@ -80,6 +80,18 @@ Project: `https://crdryvnrtywpfqegovrj.supabase.co`. The app uses the **publisha
 - The cloud keeps the same 3 months of food logs as the phone. Weigh-ins are kept for good.
 - **Delete account** (Account screen) deletes the user and all their cloud data.
 
-## Next: AI photo and voice logging
+## AI photo and Describe logging
 
-`services/ai.ts` will call a Supabase Edge Function that sends the photo or text to Claude, with a consent screen first. The Anthropic API key is stored as a Supabase secret, never in the app.
+**Photo** and **Describe** send the photo or text to the `analyze-meal` Supabase Edge Function ([`supabase/functions/analyze-meal/index.ts`](../supabase/functions/analyze-meal/index.ts)), which asks Claude (`claude-opus-5-5`, low effort, structured JSON output) for each food, its estimated portion, and nutrition for that portion. The app:
+
+- requires sign-in (the function checks the user's session, so nobody else can spend your API credit);
+- asks for consent before the first photo or description is sent (Me → AI food recognition turns it off);
+- shrinks photos to 1024 px JPEG before upload;
+- shows an editable list (amounts, remove) before anything is logged. AI foods log as one-off entries; when added to a saved meal they're saved as custom foods.
+
+Without sign-in or consent, Describe falls back to the offline matcher against the built-in food list.
+
+**One-time setup in the Supabase dashboard:**
+
+1. **Edge Functions → Secrets**: add `ANTHROPIC_API_KEY` with your key from console.anthropic.com. It lives only on the server.
+2. **Edge Functions → Deploy a new function → Via editor**: name it `analyze-meal`, paste `supabase/functions/analyze-meal/index.ts`, **Deploy**. Leave "Verify JWT" on.

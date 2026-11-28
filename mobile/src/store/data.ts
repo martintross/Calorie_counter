@@ -51,7 +51,8 @@ export const useData = create<Store>()(
     (set, get) => {
       const catalog = () => buildCatalog(get().customFoods, get().meals).byId;
       const editDay = (k: string, fn: (d: Day) => Day) => set((s) => ({ days: prune({ ...s.days, [k]: fn(getDay(s.days, k)) }) }));
-      const remember = (fid: string) => set((s) => ({ recents: [fid, ...s.recents.filter((x) => x !== fid)].slice(0, 12) }));
+      // One-off AI estimates (ids starting with ai_) aren't in the food list, so they don't go into Recent.
+      const remember = (fid: string) => { if (!fid.startsWith('ai_')) set((s) => ({ recents: [fid, ...s.recents.filter((x) => x !== fid)].slice(0, 12) })); };
       return {
         ...seed(),
         hydrated: false,

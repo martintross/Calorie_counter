@@ -80,6 +80,8 @@ export type Profile = {
   macro: MacroMode;
   /** Water goal in 8 fl oz cups */
   water: number;
+  /** Agreed to send photos/descriptions to the AI (Claude) for recognition */
+  aiConsent?: boolean;
 };
 
 export type WeighIn = { date: string; lb: number };

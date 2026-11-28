@@ -116,7 +116,9 @@ export default function Me() {
 
       <Card style={{ gap: 10 }}>
         <T v="h2">Connections</T>
-        <T v="small" muted>Coming next: AI photo and voice logging (Claude) and Apple Health.</T>
+        <T v="small" style={{ fontFamily: font.semibold }}>AI food recognition (photo and Describe)</T>
+        <Chips options={[['on', 'On'], ['off', 'Off']]} value={p.aiConsent ? 'on' : 'off'} onChange={(v) => up({ aiConsent: v === 'on' })} />
+        <T v="small" muted>When on, photos and descriptions you choose to analyze are sent to Anthropic’s Claude AI through Morsel’s server. Needs you to be signed in. Coming next: Apple Health.</T>
         {session ? null : confirmReset ? (
           <Note>
             <T v="semibold">Replace everything with fresh sample data?</T>
