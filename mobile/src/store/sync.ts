@@ -75,18 +75,21 @@ const byDate = (a: AppData['weights']) => Object.fromEntries(a.map((w) => [w.dat
 
 function trackChanges(next: AppData, prev: AppData) {
   if (applyingRemote) return;
+  const profile = next.profile !== prev.profile || next.favorites !== prev.favorites || next.recents !== prev.recents;
+  const days = next.days === prev.days ? [] : changedKeys(next.days, prev.days);
+  const weights = next.weights === prev.weights ? [] : changedKeys(byDate(next.weights), byDate(prev.weights));
+  const foods = next.customFoods === prev.customFoods ? [] : changedKeys(byId(next.customFoods), byId(prev.customFoods));
+  const meals = next.meals === prev.meals ? [] : changedKeys(byId(next.meals), byId(prev.meals));
+  if (!profile && !days.length && !weights.length && !foods.length && !meals.length) return;
   const d = useSync.getState().dirty;
-  const add: Dirty = {
-    profile: d.profile || next.profile !== prev.profile || next.favorites !== prev.favorites || next.recents !== prev.recents,
-    days: next.days === prev.days ? d.days : uniq([...d.days, ...changedKeys(next.days, prev.days)]),
-    weights: next.weights === prev.weights ? d.weights : uniq([...d.weights, ...changedKeys(byDate(next.weights), byDate(prev.weights))]),
-    foods: next.customFoods === prev.customFoods ? d.foods : uniq([...d.foods, ...changedKeys(byId(next.customFoods), byId(prev.customFoods))]),
-    meals: next.meals === prev.meals ? d.meals : uniq([...d.meals, ...changedKeys(byId(next.meals), byId(prev.meals))]),
-  };
-  if (pendingCount(add) !== pendingCount(d) || add.profile !== d.profile) {
-    useSync.setState({ dirty: add });
-    schedulePush();
-  }
+  useSync.setState({
+    dirty: {
+      profile: d.profile || profile, days: uniq([...d.days, ...days]), weights: uniq([...d.weights, ...weights]),
+      foods: uniq([...d.foods, ...foods]), meals: uniq([...d.meals, ...meals]),
+    },
+  });
+  // Any change (even to a record already waiting) schedules an upload.
+  schedulePush();
 }
 
 function markAllDirty() {
@@ -106,43 +109,47 @@ function schedulePush(delay = 1500) {
   pushTimer = setTimeout(() => { void syncNow({ pullToo: false }); }, delay);
 }
 
+// Records stay on the "waiting to upload" list until the server confirms them. If the app closes or
+// the network drops mid-upload, they simply upload next time (uploading twice is harmless).
 async function push(uid: string) {
   const taken = useSync.getState().dirty;
   if (!pendingCount(taken)) return;
-  useSync.setState({ dirty: noDirty() });
   const s = useData.getState();
-  try {
-    const wmap = byDate(s.weights);
-    const fmap = byId(s.customFoods);
-    const mmap = byId(s.meals);
-    const ops: PromiseLike<{ error: unknown }>[] = [];
-    if (taken.profile)
-      ops.push(supabase.from('profiles').upsert({ user_id: uid, profile: s.profile, favorites: s.favorites, recents: s.recents }));
-    const days = taken.days.filter((k) => k >= cutoff());
-    if (days.length)
-      ops.push(supabase.from('days').upsert(days.map((k) => ({ user_id: uid, day: k, data: s.days[k] ?? { entries: [], ex: [] }, deleted: !s.days[k] })), { onConflict: 'user_id,day' }));
-    if (taken.weights.length)
-      ops.push(supabase.from('weigh_ins').upsert(taken.weights.map((k) => ({ user_id: uid, day: k, lb: wmap[k] ?? 0, deleted: wmap[k] === undefined })), { onConflict: 'user_id,day' }));
-    if (taken.foods.length)
-      ops.push(supabase.from('custom_foods').upsert(taken.foods.map((id) => ({ user_id: uid, id, data: fmap[id] ?? {}, deleted: !fmap[id] })), { onConflict: 'user_id,id' }));
-    if (taken.meals.length)
-      ops.push(supabase.from('meals').upsert(taken.meals.map((id) => ({ user_id: uid, id, data: mmap[id] ?? {}, deleted: !mmap[id] })), { onConflict: 'user_id,id' }));
-    // Keep the cloud to the same 3 months as the phone.
-    ops.push(supabase.from('days').delete().lt('day', cutoff()));
-    const results = await Promise.all(ops);
-    const failed = results.find((r) => r.error);
-    if (failed) throw failed.error;
-  } catch (e) {
-    // Put the records back so they upload next time.
-    const d = useSync.getState().dirty;
-    useSync.setState({
-      dirty: {
-        profile: d.profile || taken.profile, days: uniq([...d.days, ...taken.days]), weights: uniq([...d.weights, ...taken.weights]),
-        foods: uniq([...d.foods, ...taken.foods]), meals: uniq([...d.meals, ...taken.meals]),
-      },
-    });
-    throw e;
-  }
+  const wmap = byDate(s.weights);
+  const fmap = byId(s.customFoods);
+  const mmap = byId(s.meals);
+  const ops: PromiseLike<{ error: unknown }>[] = [];
+  if (taken.profile)
+    ops.push(supabase.from('profiles').upsert({ user_id: uid, profile: s.profile, favorites: s.favorites, recents: s.recents }));
+  const days = taken.days.filter((k) => k >= cutoff());
+  if (days.length)
+    ops.push(supabase.from('days').upsert(days.map((k) => ({ user_id: uid, day: k, data: s.days[k] ?? { entries: [], ex: [] }, deleted: !s.days[k] })), { onConflict: 'user_id,day' }));
+  if (taken.weights.length)
+    ops.push(supabase.from('weigh_ins').upsert(taken.weights.map((k) => ({ user_id: uid, day: k, lb: wmap[k] ?? 0, deleted: wmap[k] === undefined })), { onConflict: 'user_id,day' }));
+  if (taken.foods.length)
+    ops.push(supabase.from('custom_foods').upsert(taken.foods.map((id) => ({ user_id: uid, id, data: fmap[id] ?? {}, deleted: !fmap[id] })), { onConflict: 'user_id,id' }));
+  if (taken.meals.length)
+    ops.push(supabase.from('meals').upsert(taken.meals.map((id) => ({ user_id: uid, id, data: mmap[id] ?? {}, deleted: !mmap[id] })), { onConflict: 'user_id,id' }));
+  // Keep the cloud to the same 3 months as the phone.
+  ops.push(supabase.from('days').delete().lt('day', cutoff()));
+  const results = await Promise.all(ops);
+  const failed = results.find((r) => r.error);
+  if (failed) throw failed.error;
+
+  // Uploaded. Take records off the list only if they haven't changed again since this upload began.
+  const now = useData.getState();
+  const nw = byDate(now.weights), nf = byId(now.customFoods), nm = byId(now.meals);
+  const d = useSync.getState().dirty;
+  const done = (list: string[], key: string, same: boolean) => list.includes(key) && same;
+  const next: Dirty = {
+    profile: d.profile && !(taken.profile && now.profile === s.profile && now.favorites === s.favorites && now.recents === s.recents),
+    days: d.days.filter((k) => !done(taken.days, k, now.days[k] === s.days[k])),
+    weights: d.weights.filter((k) => !done(taken.weights, k, nw[k] === wmap[k])),
+    foods: d.foods.filter((id) => !done(taken.foods, id, nf[id] === fmap[id])),
+    meals: d.meals.filter((id) => !done(taken.meals, id, nm[id] === mmap[id])),
+  };
+  useSync.setState({ dirty: next });
+  if (pendingCount(next)) schedulePush();
 }
 
 /* ---------- download ---------- */
